@@ -1,0 +1,14 @@
+{
+  "domain": "whirlpool_cooking",
+  "name": "Whirlpool Cooking Sensors",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["whirlpool"],
+  "documentation": "https://github.com/sford56/ha-whirlpool-cooking",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/sford56/ha-whirlpool-cooking/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

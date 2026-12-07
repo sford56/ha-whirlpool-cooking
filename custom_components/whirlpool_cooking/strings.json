@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Whirlpool cooking sensors",
+        "description": "Adds read-only sensors for ranges and ovens on your Whirlpool, KitchenAid or Maytag account, using the connection the Whirlpool integration already has. Nothing is ever sent to the appliance."
+      }
+    },
+    "abort": {
+      "already_configured": "Already added.",
+      "single_instance_allowed": "Already added.",
+      "whirlpool_missing": "Set up the Whirlpool integration first."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "oven_state": { "name": "Oven state" },
+      "cook_status": { "name": "Cook status" },
+      "cook_mode": { "name": "Cook mode" },
+      "oven_temperature": { "name": "Oven temperature" },
+      "target_temperature": { "name": "Set temperature" },
+      "cook_timer_state": { "name": "Cook timer" },
+      "cook_timer_duration": { "name": "Cook timer length" },
+      "cook_timer_end": { "name": "Cook timer ends" },
+      "delay_timer_state": { "name": "Delay start timer" },
+      "probe_temperature": { "name": "Probe temperature" },
+      "probe_target_temperature": { "name": "Probe target temperature" },
+      "appliance_clock": { "name": "Appliance clock" }
+    },
+    "binary_sensor": {
+      "door": { "name": "Oven door" },
+      "oven_light": { "name": "Oven light" },
+      "door_lock": { "name": "Oven door lock" },
+      "cooktop": { "name": "Cooktop in use" },
+      "warm_zone": { "name": "Warming zone" },
+      "probe": { "name": "Probe" },
+      "remote_start": { "name": "Remote start enabled" },
+      "control_lock": { "name": "Control lock" },
+      "sabbath_mode": { "name": "Sabbath mode" }
+    }
+  }
+}
