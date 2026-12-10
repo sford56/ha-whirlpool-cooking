@@ -10,6 +10,7 @@ login, opens no second connection and never sends commands.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 import logging
 
 from whirlpool.appliance import Appliance
@@ -18,12 +19,20 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
-from .const import COOKING_CATEGORY, WHIRLPOOL_DOMAIN
+from .const import COOKING_CATEGORY, DOMAIN, WHIRLPOOL_DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+
+# The range only pushes changes. After it drops off the cloud and comes back,
+# or after the cloud connection itself reconnects, those pushes can stop until
+# someone asks for its state again, so the sensors keep a stale snapshot.
+# Ask for the full state on a schedule and whenever the range comes back.
+REFRESH_INTERVAL = timedelta(minutes=2)
+BACK_ONLINE_DELAY = 5  # seconds, so the range is ready to answer
 
 
 @dataclass
@@ -54,7 +63,7 @@ def _cooking_appliances(manager) -> list[Appliance]:
     return list(found.values())
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: CookingConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: CookingConfigEntry) -> None:
     """Set up the cooking sensors from the loaded Whirlpool entry."""
     source = next(
         (
@@ -100,9 +109,62 @@ async def async_setup_entry(hass: HomeAssistant, entry: CookingConfigEntry) -> b
     entry.async_on_unload(_remove_listener)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    return True
+    _setup_refresh(hass, entry, appliances)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: CookingConfigEntry) -> bool:
+async def _request_state(appliance: Appliance) -> None:
+    """Ask the appliance for its full state; the reply updates the sensors."""
+    try:
+        await appliance.fetch_data()
+    except Exception:  # noqa: BLE001 - a failed refresh must never break setup
+        _LOGGER.debug("State refresh for %s failed", appliance.said, exc_info=True)
+
+
+def _setup_refresh(
+    hass: HomeAssistant, entry: CookingConfigEntry, appliances: list[Appliance]
+) -> None:
+    """Refresh state on a schedule and when an appliance comes back online."""
+
+    @callback
+    def _refresh(appliance: Appliance, reason: str) -> None:
+        _LOGGER.debug("Refreshing %s (%s)", appliance.said, reason)
+        entry.async_create_background_task(
+            hass, _request_state(appliance), f"{DOMAIN} refresh {appliance.said}"
+        )
+
+    @callback
+    def _scheduled(_now) -> None:
+        for appliance in appliances:
+            _refresh(appliance, "scheduled")
+
+    entry.async_on_unload(
+        async_track_time_interval(hass, _scheduled, REFRESH_INTERVAL)
+    )
+
+    for appliance in appliances:
+        last_online = {"value": appliance.get_online()}
+
+        @callback
+        def _attr_changed(appliance: Appliance = appliance, last=last_online) -> None:
+            online = appliance.get_online()
+            was = last["value"]
+            last["value"] = online
+            if online and was is False:
+
+                @callback
+                def _back_online(_now, a: Appliance = appliance) -> None:
+                    _refresh(a, "back online")
+
+                entry.async_on_unload(
+                    async_call_later(hass, BACK_ONLINE_DELAY, _back_online)
+                )
+
+        appliance.register_attr_callback(_attr_changed)
+        entry.async_on_unload(
+            lambda a=appliance, cb=_attr_changed: a.unregister_attr_callback(cb)
+        )
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: CookingConfigEntry) -> None:
     """Unload the cooking sensors."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)

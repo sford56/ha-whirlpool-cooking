@@ -65,13 +65,6 @@ def _recipe(raw: Raw) -> str | None:
     return value or "none"
 
 
-def _temp_unit(raw: Raw) -> str:
-    unit = get_path(raw, ("temperatureUnit",))
-    if isinstance(unit, str) and unit.lower() in ("c", "celsius"):
-        return UnitOfTemperature.CELSIUS
-    return UnitOfTemperature.FAHRENHEIT
-
-
 @dataclass(frozen=True, kw_only=True)
 class CookingSensorDescription(SensorEntityDescription):
     """Describes a cooking sensor."""
@@ -185,7 +178,11 @@ class CookingSensor(CookingEntity, SensorEntity):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
-        """Temperatures follow the unit the appliance reports."""
+        """Temperatures arrive in Celsius whatever temperatureUnit says.
+
+        A range set to Fahrenheit reports 25 at rest and 93.33 for a 200 F
+        bake, so Home Assistant converts for display.
+        """
         if self.entity_description.temperature:
-            return _temp_unit(self.raw)
+            return UnitOfTemperature.CELSIUS
         return self.entity_description.native_unit_of_measurement
